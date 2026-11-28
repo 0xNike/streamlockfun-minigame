@@ -28,6 +28,7 @@ import {
   entitlementChunk0Pda,
   holderSalePda,
   ledgerPda,
+  readStakeViews,
   routerParamsPda,
   routerRolePda,
   rpc,
@@ -197,6 +198,11 @@ export async function releaseStake(args: {
   holder: string;
   streamId: string;
 }): Promise<string | null> {
+  // Skip when this HolderSale isn't reserved for this session: e.g. the
+  // loser's reservation was already consumed by apply_delta, or it was
+  // released earlier. The router would reject it with InvalidShareAccount.
+  const [view] = await readStakeViews([{ streamId: args.streamId, holder: args.holder, bps: 0 }]);
+  if (!view?.sale || view.sale.reservedSession !== args.sessionPda) return null;
   const tx = await buildReleaseStakeTx(args);
   try {
     return await sendAndConfirm(tx);
